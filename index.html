@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AutoQueueAirdropV6 终极管理面板</title>
-    <script src="https://cdn.ethers.org/lib-ethers/6.13.0/dist/ethers.umd.min.js"></script>
+    <script src="https://cdn.ethers.org/lib-ethers/5.7.2/dist/ethers.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <style>
         * {
@@ -336,34 +336,28 @@
     let successList = [];
     let failedList = [];
 
-    // 自动检测并连接钱包（兼容 TP 钱包 + MetaMask）
     window.onload = async () => {
-        await detectAndConnectWallet();
+        await detectWallet();
     };
 
-    // 核心：兼容 TP 钱包 & MetaMask
-    async function detectAndConnectWallet() {
+    async function detectWallet() {
         try {
-            // 优先获取 TP 钱包 / 浏览器注入的 ethereum
-            const ethereum = window.ethereum || window.tp?.ethereum;
+            let ethereum = window.ethereum || window.tp?.ethereum;
             if (!ethereum) {
-                alert("请安装 MetaMask 或使用 TP 钱包内置浏览器打开！");
+                alert("请使用 TP 钱包或 MetaMask 浏览器打开！");
                 return;
             }
-
-            // 统一使用 ethers 包装
-            provider = new ethers.BrowserProvider(ethereum);
+            provider = new ethers.providers.Web3Provider(ethereum);
             await connectWallet();
         } catch (e) {
-            console.error("钱包检测失败", e);
-            alert("请安装 MetaMask 或使用 TP 钱包内置浏览器打开！");
+            console.error(e);
         }
     }
 
     async function connectWallet() {
         try {
             await provider.send("eth_requestAccounts", []);
-            signer = await provider.getSigner();
+            signer = provider.getSigner();
             userAddress = await signer.getAddress();
             contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
 
@@ -401,17 +395,17 @@
     async function loadContractInfo() {
         try {
             const token = await contract.airdropToken();
-            const trigger = ethers.formatEther(await contract.triggerAmount());
+            const trigger = ethers.utils.formatEther(await contract.triggerAmount());
             const reward = await contract.rewardPerPerson();
             const batch = await contract.batchSize();
-            const gas = ethers.formatUnits(await contract.maxGasPrice(), "gwei");
+            const gas = ethers.utils.formatUnits(await contract.maxGasPrice(), "gwei");
             const paused = await contract.isPausedByGas();
             const queue = await contract.getQueueLength();
             tokenDecimals = await contract.getTokenDecimals();
 
             document.getElementById("airdropToken").innerText = token;
             document.getElementById("triggerAmount").innerText = trigger;
-            document.getElementById("rewardPerPerson").innerText = ethers.formatUnits(reward, tokenDecimals);
+            document.getElementById("rewardPerPerson").innerText = ethers.utils.formatUnits(reward, tokenDecimals);
             document.getElementById("batchSize").innerText = batch.toString();
             document.getElementById("maxGasPrice").innerText = gas;
             document.getElementById("queueLength").innerText = queue.toString();
@@ -441,7 +435,7 @@
                 const block = await ev.getBlock();
                 const time = new Date(block.timestamp * 1000).toLocaleString();
                 const count = ev.args.count.toString();
-                const bnb = ethers.formatEther(ev.args.bnbReceived);
+                const bnb = ethers.utils.formatEther(ev.args.bnbReceived);
                 const tx = ev.transactionHash;
                 successList.push({ time, count, bnb, tx });
                 html += `
@@ -534,7 +528,7 @@
     document.getElementById("addCandidates").onclick = async () => {
         if (!isOwner) return;
         const text = document.getElementById("candidateAddresses").value.trim();
-        const arr = text.split("\n").map(i => i.trim()).filter(i => ethers.isAddress(i));
+        const arr = text.split("\n").map(i => i.trim()).filter(i => ethers.utils.isAddress(i));
         if (arr.length === 0) { alert("无有效地址"); return; }
         try {
             const tx = await contract.addCandidates(arr);
@@ -550,7 +544,7 @@
         const v = document.getElementById("rewardAmount").value;
         if (!v || v <= 0) { alert("输入有效数量"); return; }
         try {
-            const amt = ethers.parseUnits(v, tokenDecimals);
+            const amt = ethers.utils.parseUnits(v, tokenDecimals);
             const tx = await contract.setRewardAmount(amt);
             await tx.wait();
             alert("设置成功");
@@ -558,18 +552,19 @@
         } catch (e) { alert("失败：" + e.message); }
     };
 
-    document.getElementById("authBtn").onclick = () => setAuth(true);
-    document.getElementById("unAuthBtn").onclick = () => setAuth(false);
     async function setAuth(status) {
         if (!isOwner) return;
         const u = document.getElementById("authUser").value.trim();
-        if (!ethers.isAddress(u)) { alert("地址无效"); return; }
+        if (!ethers.utils.isAddress(u)) { alert("地址无效"); return; }
         try {
             const tx = await contract.authorizeUser(u, status);
             await tx.wait();
             alert(status ? "授权成功" : "取消成功");
         } catch (e) { alert("失败：" + e.message); }
     }
+
+    document.getElementById("authBtn").onclick = () => setAuth(true);
+    document.getElementById("unAuthBtn").onclick = () => setAuth(false);
 
     document.getElementById("withdrawBNB").onclick = async () => {
         if (!isOwner) return;
@@ -593,4 +588,4 @@
     document.getElementById("connectWallet").onclick = connectWallet;
 </script>
 </body>
-</html>  
+</html>
