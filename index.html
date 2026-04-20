@@ -223,7 +223,7 @@
 <div class="container">
     <div class="header">
         <h1>AutoQueueAirdropV6 终极管理面板</h1>
-        <button id="connectWallet" class="btn">连接 MetaMask 钱包</button>
+        <button id="connectWallet" class="btn">连接钱包（MetaMask/TP）</button>
     </div>
 
     <div id="walletInfo" style="display: none;">
@@ -336,14 +336,29 @@
     let successList = [];
     let failedList = [];
 
+    // 自动检测并连接钱包（兼容 TP 钱包 + MetaMask）
     window.onload = async () => {
-        if (window.ethereum) {
-            provider = new ethers.BrowserProvider(window.ethereum);
-            await connectWallet();
-        } else {
-            alert("请安装MetaMask！");
-        }
+        await detectAndConnectWallet();
     };
+
+    // 核心：兼容 TP 钱包 & MetaMask
+    async function detectAndConnectWallet() {
+        try {
+            // 优先获取 TP 钱包 / 浏览器注入的 ethereum
+            const ethereum = window.ethereum || window.tp?.ethereum;
+            if (!ethereum) {
+                alert("请安装 MetaMask 或使用 TP 钱包内置浏览器打开！");
+                return;
+            }
+
+            // 统一使用 ethers 包装
+            provider = new ethers.BrowserProvider(ethereum);
+            await connectWallet();
+        } catch (e) {
+            console.error("钱包检测失败", e);
+            alert("请安装 MetaMask 或使用 TP 钱包内置浏览器打开！");
+        }
+    }
 
     async function connectWallet() {
         try {
@@ -578,4 +593,4 @@
     document.getElementById("connectWallet").onclick = connectWallet;
 </script>
 </body>
-</html>
+</html>  
