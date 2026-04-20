@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AutoQueueAirdropV6 终极管理面板</title>
-    <script src="https://cdn.ethers.org/lib-ethers/5.7.2/dist/ethers.umd.min.js"></script>
+    <!-- 更换为更稳定的 jsdelivr CDN，解决 TP 加载失败问题 -->
+    <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <style>
         * {
@@ -336,19 +337,28 @@ let tokenDecimals = 18;
 let successList = [];
 let failedList = [];
 
-window.onload = async () => {
+// 页面加载完成后检查 ethers 是否加载成功
+window.onload = function() {
+    if (typeof ethers === "undefined") {
+        alert("ethers.js 加载失败，请检查网络或刷新页面");
+        return;
+    }
     document.getElementById("connectWallet").onclick = connectWallet;
 };
 
 // 核心：TP 钱包兼容连接
 async function connectWallet() {
     try {
+        if (typeof ethers === "undefined") {
+            alert("ethers.js 未加载，请刷新页面重试");
+            return;
+        }
+
         if (!window.ethereum) {
             alert("请在 TP 钱包 / MetaMask 内置浏览器中打开本页面！");
             return;
         }
 
-        // 兼容 TP 最关键写法
         provider = new ethers.providers.Web3Provider(window.ethereum);
         await window.ethereum.request({ method: 'eth_requestAccounts' });
 
