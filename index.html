@@ -4,220 +4,43 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AutoQueueAirdropV6 终极管理面板</title>
-    <!-- 更换为更稳定的 jsdelivr CDN，解决 TP 加载失败问题 -->
     <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-        }
-
-        body {
-            background: #f5f7fa;
-            padding: 12px;
-            max-width: 1000px;
-            margin: 0 auto;
-        }
-
-        .container {
-            background: white;
-            padding: 16px;
-            border-radius: 14px;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
-        }
-
-        .header {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            margin-bottom: 20px;
-        }
-
-        @media (min-width: 600px) {
-            .header {
-                flex-direction: row;
-                justify-content: space-between;
-                align-items: center;
-            }
-        }
-
-        h1 {
-            font-size: 20px;
-            color: #111827;
-        }
-
-        .btn {
-            padding: 10px 16px;
-            border: none;
-            border-radius: 8px;
-            background: #2563eb;
-            color: white;
-            cursor: pointer;
-            font-size: 14px;
-            transition: 0.2s;
-            width: 100%;
-            margin: 4px 0;
-        }
-
-        @media (min-width: 600px) {
-            .btn {
-                width: auto;
-            }
-        }
-
-        .btn:hover {
-            background: #1d4ed8;
-        }
-
-        .btn-danger {
-            background: #dc2626;
-        }
-
-        .btn-success {
-            background: #16a34a;
-        }
-
-        .btn-warning {
-            background: #f59e0b;
-        }
-
-        .section {
-            margin: 16px 0;
-            padding: 16px;
-            border: 1px solid #e5e7eb;
-            border-radius: 10px;
-        }
-
-        .section h3 {
-            font-size: 16px;
-            margin-bottom: 12px;
-            color: #1f2937;
-        }
-
-        input, textarea {
-            width: 100%;
-            padding: 10px 12px;
-            margin: 8px 0;
-            border: 1px solid #d1d5db;
-            border-radius: 8px;
-            font-size: 14px;
-        }
-
-        textarea {
-            resize: vertical;
-            min-height: 100px;
-        }
-
-        .info-grid {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 10px;
-            margin: 12px 0;
-        }
-
-        @media (min-width: 600px) {
-            .info-grid {
-                grid-template-columns: repeat(2, 1fr);
-            }
-        }
-
-        @media (min-width: 900px) {
-            .info-grid {
-                grid-template-columns: repeat(3, 1fr);
-            }
-        }
-
-        .info-item {
-            padding: 10px;
-            background: #f9fafb;
-            border-radius: 6px;
-            font-size: 13px;
-            word-break: break-all;
-        }
-
-        .status {
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-size: 12px;
-            font-weight: 500;
-        }
-
-        .status-normal {
-            background: #dcfce7;
-            color: #166534;
-        }
-
-        .status-paused {
-            background: #fef2f2;
-            color: #991b1b;
-        }
-
-        .tip {
-            font-size: 12px;
-            color: #6b7280;
-            margin-top: 4px;
-        }
-
-        #walletInfo {
-            padding: 10px;
-            background: #eff6ff;
-            border-radius: 8px;
-            font-size: 13px;
-            word-break: break-all;
-        }
-
-        .record-list {
-            max-height: 380px;
-            overflow-y: auto;
-            margin-top: 10px;
-            border: 1px solid #eee;
-            border-radius: 8px;
-        }
-
-        .record-item {
-            padding: 10px 12px;
-            border-bottom: 1px solid #f3f4f6;
-            font-size: 12px;
-        }
-
-        .record-success {
-            border-left: 3px solid #16a34a;
-        }
-
-        .record-fail {
-            border-left: 3px solid #dc2626;
-        }
-
-        .record-time {
-            color: #6b7280;
-            margin-bottom: 4px;
-        }
-
-        .record-tx {
-            color: #2563eb;
-            word-break: break-all;
-        }
-
-        .flex-row {
-            display: flex;
-            justify-content: space-between;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .loading {
-            color: #6b7280;
-            padding: 10px;
-            text-align: center;
-        }
-
-        .export-btn {
-            background: #115ea3 !important;
-            margin-top: 8px;
-        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+        body { background: #f5f7fa; padding: 12px; max-width: 1000px; margin: 0 auto; }
+        .container { background: white; padding: 16px; border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+        .header { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+        @media (min-width: 600px) { .header { flex-direction: row; justify-content: space-between; align-items: center; } }
+        h1 { font-size: 20px; color: #111827; }
+        .btn { padding: 10px 16px; border: none; border-radius: 8px; background: #2563eb; color: white; cursor: pointer; font-size: 14px; transition: 0.2s; width: 100%; margin: 4px 0; }
+        @media (min-width: 600px) { .btn { width: auto; } }
+        .btn:hover { background: #1d4ed8; }
+        .btn-danger { background: #dc2626; }
+        .btn-success { background: #16a34a; }
+        .btn-warning { background: #f59e0b; }
+        .section { margin: 16px 0; padding: 16px; border: 1px solid #e5e7eb; border-radius: 10px; }
+        .section h3 { font-size: 16px; margin-bottom: 12px; color: #1f2937; }
+        input, textarea { width: 100%; padding: 10px 12px; margin: 8px 0; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; }
+        textarea { resize: vertical; min-height: 100px; }
+        .info-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin: 12px 0; }
+        @media (min-width: 600px) { .info-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (min-width: 900px) { .info-grid { grid-template-columns: repeat(3, 1fr); } }
+        .info-item { padding: 10px; background: #f9fafb; border-radius: 6px; font-size: 13px; word-break: break-all; }
+        .status { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+        .status-normal { background: #dcfce7; color: #166534; }
+        .status-paused { background: #fef2f2; color: #991b1b; }
+        .tip { font-size: 12px; color: #6b7280; margin-top: 4px; }
+        #walletInfo { padding: 10px; background: #eff6ff; border-radius: 8px; font-size: 13px; word-break: break-all; }
+        .record-list { max-height: 380px; overflow-y: auto; margin-top: 10px; border: 1px solid #eee; border-radius: 8px; }
+        .record-item { padding: 10px 12px; border-bottom: 1px solid #f3f4f6; font-size: 12px; }
+        .record-success { border-left: 3px solid #16a34a; }
+        .record-fail { border-left: 3px solid #dc2626; }
+        .record-time { color: #6b7280; margin-bottom: 4px; }
+        .record-tx { color: #2563eb; word-break: break-all; }
+        .flex-row { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+        .loading { color: #6b7280; padding: 10px; text-align: center; }
+        .export-btn { background: #115ea3 !important; margin-top: 8px; }
     </style>
 </head>
 <body>
@@ -306,7 +129,7 @@
 </div>
 
 <script>
-const CONTRACT_ADDRESS = "0x592803b9bc246a1e9a789cec3fae31987cd07777";
+const CONTRACT_ADDRESS = "0x592803b9bc246A1e9A789CeC3FAE31987cD07777";
 const RPC_URL = "https://bsc-dataseed.binance.org/";
 const BLOCK_RANGE = 200000;
 
@@ -337,7 +160,6 @@ let tokenDecimals = 18;
 let successList = [];
 let failedList = [];
 
-// 页面加载完成后检查 ethers 是否加载成功
 window.onload = function() {
     if (typeof ethers === "undefined") {
         alert("ethers.js 加载失败，请检查网络或刷新页面");
@@ -346,7 +168,6 @@ window.onload = function() {
     document.getElementById("connectWallet").onclick = connectWallet;
 };
 
-// 核心：TP 钱包兼容连接
 async function connectWallet() {
     try {
         if (typeof ethers === "undefined") {
@@ -374,15 +195,21 @@ async function connectWallet() {
         document.getElementById("walletAddress").innerText = userAddress;
         document.getElementById("connectWallet").innerText = "已连接";
     } catch (e) {
-        console.error(e);
+        console.error("连接钱包失败", e);
         alert("连接失败：" + e.message);
     }
 }
 
 async function checkUserRole() {
-    const owner = await contract.owner();
-    isOwner = owner.toLowerCase() === userAddress.toLowerCase();
-    isAuthorized = await contract.authorizedUsers(userAddress);
+    try {
+        const owner = await contract.owner();
+        isOwner = owner.toLowerCase() === userAddress.toLowerCase();
+        isAuthorized = await contract.authorizedUsers(userAddress);
+    } catch (e) {
+        console.error("检查用户角色失败", e);
+        isOwner = false;
+        isAuthorized = false;
+    }
     let role = "普通用户";
     if (isOwner) role = "🔴 管理员";
     else if (isAuthorized) role = "🟢 授权用户";
@@ -424,7 +251,9 @@ async function loadContractInfo() {
             st.className = "status status-normal";
             st.innerText = "运行中";
         }
-    } catch (e) { console.error(e); }
+    } catch (e) {
+        console.error("加载合约信息失败", e);
+    }
 }
 
 async function loadSuccessRecords() {
