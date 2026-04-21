@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>空投管理系统 | Airdrop Dashboard</title>
-  <!-- 改用 jsdelivr CDN，Github Pages 不会被拦截 -->
   <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
   <style>
     *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
@@ -142,13 +141,12 @@
 // ================== 【你只需要改这里！】 ==================
 const CONFIG = {
   CONTRACT_ADDRESS: "0x01c75B7737A4604D0Adb78ccA92416f276F36b70",
-  CHAIN_ID: 56,       // 56=BSC, 97=BSC测试网, 1=ETH, 137=Polygon, 8453=Base
+  CHAIN_ID: 56,
   ADMIN_PASSWORD: "qq635241",
   TOKENS: [
     { name: "CLUTCH", address: "0xdab0256c38f707b7f34db6ea530f62c4e4457777" },
   ],
 
-  // ================== 完美适配你的合约 ABI ==================
   ABI: [
     "function hasClaimed(address,address) view returns (bool)",
     "function isWhitelisted(address) view returns (bool)",
@@ -327,6 +325,35 @@ async function loadPause(){
   document.getElementById("pauseStatus").innerText = p ? "✅ 已暂停" : "🟢 运行中";
 }
 
+// 空投前置检查
+async function checkAirdropReady() {
+  const paused = await contract.paused();
+  if (paused) throw new Error("合约已暂停，无法空投");
+  
+  const enabled = await contract.isAirdropEnabled();
+  if (!enabled) throw new Error("空投功能未启用");
+
+  const now = Math.floor(Date.now() / 1000);
+  const startTime = await contract.startTime();
+  const endTime = await contract.endTime();
+  if (now < startTime || now > endTime) throw new Error("不在空投时间范围内");
+
+  const last = await contract.lastAirdropTime();
+  const interval = await contract.airdropInterval();
+  const nextTime = Number(last) + Number(interval);
+  if (now < nextTime) throw new Error(`冷却中，${Math.ceil((nextTime - now) / 60)} 分钟后可再次空投`);
+}
+
+// 分批发送工具
+async function sendInBatch(fn, totalList, batchSize) {
+  for (let i = 0; i < totalList.length; i += batchSize) {
+    const batch = totalList.slice(i, i + batchSize);
+    await fn(batch);
+    addLog(`已发送批次 ${i/batchSize + 1}，共${batch.length}人`);
+    await new Promise(r => setTimeout(r, 2000));
+  }
+}
+
 // 查询领取
 document.getElementById("checkBtn").onclick = async()=>{
   const a = document.getElementById("checkAddr").value.trim();
@@ -339,50 +366,75 @@ document.getElementById("checkBtn").onclick = async()=>{
 document.getElementById("eqAirdropBtn").onclick = async()=>{
   try{
     const token = getToken();
-    const list = document.getElementById("eqRecipients").value.trim().split("\n").filter(i=>ethers.utils.isAddress(i.trim()));
+    await checkAirdropReady();
+
+    const list = document.getElementById("eqRecipients").value.trim().split("\n")
+      .map(i=>i.trim()).filter(i=>ethers.utils.isAddress(i));
     const amtStr = document.getElementById("eqAmount").value.trim();
+    
     if(!list.length || !amtStr) return alert("输入不完整");
 
     const t = new ethers.Contract(token, CONFIG.ERC20_ABI, provider);
     const dec = await t.decimals();
     const amount = ethers.utils.parseUnits(amtStr, dec);
+    const maxBatch = Number(await contract.maxBatchSize());
 
-    const tx = await contract.airdrop(token, list, amount);
-    alert("交易已发送："+tx.hash);
-    await tx.wait();
-    alert("空投成功！");
-    addLog(`等额空投 ${list.length} 人`);
+    await sendInBatch(async (batch) => {
+      const tx = await contract.airdrop(token, batch, amount);
+      addLog(`交易发送：${tx.hash}`);
+      await tx.wait();
+    }, list, maxBatch);
+
+    alert("全部空投完成！");
+    addLog(`等额空投完成，总计 ${list.length} 人`);
     loadAll();
-  }catch(e){alert("失败："+e.message)}
+  }catch(e){
+    console.error(e);
+    alert("空投失败：" + e.message);
+  }
 };
 
 // 不等额空投
 document.getElementById("diffAirdropBtn").onclick = async()=>{
   try{
     const token = getToken();
+    await checkAirdropReady();
+
     const lines = document.getElementById("diffList").value.trim().split("\n").filter(i=>i);
-    const adds=[], amts=[];
+    const valid = [];
     const t = new ethers.Contract(token, CONFIG.ERC20_ABI, provider);
     const dec = await t.decimals();
 
     for(const l of lines){
       const [a,n] = l.split(",");
-      if(ethers.utils.isAddress(a) && n && !isNaN(n)){
-        adds.push(a);
-        amts.push(ethers.utils.parseUnits(n.trim(), dec));
+      const addr = a?.trim();
+      const num = n?.trim();
+      if(ethers.utils.isAddress(addr) && num && !isNaN(num)){
+        valid.push({addr, amt: ethers.utils.parseUnits(num, dec)});
       }
     }
-    if(!adds.length) return alert("格式错误");
-    const tx = await contract.airdropDifferent(token, adds, amts);
-    alert("发送中："+tx.hash);
-    await tx.wait();
-    alert("成功！");
-    addLog(`不等额空投 ${adds.length} 人`);
+
+    if(!valid.length) return alert("无有效数据");
+    const maxBatch = Number(await contract.maxBatchSize());
+
+    await sendInBatch(async (batch) => {
+      const adds = batch.map(x=>x.addr);
+      const amts = batch.map(x=>x.amt);
+      const tx = await contract.airdropDifferent(token, adds, amts);
+      addLog(`交易发送：${tx.hash}`);
+      await tx.wait();
+    }, valid, maxBatch);
+
+    alert("不等额空投完成！");
+    addLog(`不等额空投完成，总计 ${valid.length} 人`);
     loadAll();
-  }catch(e){alert("失败："+e.message)}
+  }catch(e){
+    console.error(e);
+    alert("失败：" + e.message);
+  }
 };
 
-// 白名单
+// 白名单导出
 document.getElementById("exportWhitelist").onclick = async()=>{
   const len = await contract.getWhitelistLength();
   let list = [];
@@ -396,14 +448,48 @@ document.getElementById("exportWhitelist").onclick = async()=>{
   a.click();
 };
 
-document.getElementById("importWhitelist").onclick = async()=>{
-  const list = document.getElementById("importWhitelistText").value.trim().split("\n").filter(i=>ethers.utils.isAddress(i.trim()));
-  if(!list.length) return alert("无有效地址");
-  await contract.batchAddWhitelist(list);
-  alert("导入成功");
-  loadAll();
+// ✅ 白名单批量导入（已修复）
+document.getElementById("importWhitelist").onclick = async () => {
+  try {
+    const text = document.getElementById("importWhitelistText").value.trim();
+    if (!text) {
+      alert("请输入白名单地址！");
+      return;
+    }
+
+    // 清洗地址
+    const list = text
+      .split(/[\n,]/)
+      .map(i => i.trim())
+      .filter(i => i && ethers.utils.isAddress(i));
+
+    const uniqueList = [...new Set(list)];
+
+    if (uniqueList.length === 0) {
+      alert("没有有效地址！");
+      return;
+    }
+
+    if (!confirm(`确定导入 ${uniqueList.length} 个地址？`)) return;
+
+    // 分批导入
+    const BATCH_SIZE = 50;
+    for (let i = 0; i < uniqueList.length; i += BATCH_SIZE) {
+      const batch = uniqueList.slice(i, i + BATCH_SIZE);
+      const tx = await contract.batchAddWhitelist(batch);
+      await tx.wait();
+      addLog(`导入白名单 ${batch.length} 个`);
+    }
+
+    alert(`✅ 导入成功！共 ${uniqueList.length} 个`);
+    loadAll();
+  } catch (e) {
+    console.error(e);
+    alert("❌ 导入失败：" + e.message);
+  }
 };
 
+// 清空白名单
 document.getElementById("clearWhitelist").onclick = async()=>{
   if(!confirm("确定清空？此操作不可恢复！")) return;
   const len = await contract.getWhitelistLength();
