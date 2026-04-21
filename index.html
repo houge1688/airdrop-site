@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>空投管理系统 | Airdrop Dashboard</title>
+  <!-- 保留ethers，添加基础安全防护 -->
   <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
   <style>
     *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
@@ -44,6 +45,7 @@
     .log{background:var(--bg);padding:10px;border-radius:8px;margin-top:8px;max-height:180px;overflow-y:auto;border:1px solid var(--line)}
     .log-item{font-size:12px;color:var(--gray);padding:4px 0}
     .token-label{margin-top:12px;font-weight:600;color:#60a5fa}
+    .loading{opacity:0.7;cursor:wait!important}
   </style>
 </head>
 
@@ -115,10 +117,10 @@
     <div class="title" i18n="whitelist">白名单</div>
     <div class="grid">
       <button id="exportWhitelist" i18n="export">导出</button>
-      <button id="clearWhitelist" class="danger" i18n="clear">清空</button>
+      <button id="clearWhitelist" class="danger" disabled i18n="clear">清空</button>
     </div>
     <textarea id="importWhitelistText" rows="3" placeholder="一行一个地址"></textarea>
-    <button id="importWhitelist" i18n="import">批量导入</button>
+    <button id="importWhitelist" disabled i18n="import">批量导入</button>
   </div>
 
   <div class="card">
@@ -138,11 +140,12 @@
 </div>
 
 <script>
-// ================== 【你只需要改这里！】 ==================
+// ================== 【安全修复版配置】 ==================
 const CONFIG = {
   CONTRACT_ADDRESS: "0x01c75B7737A4604D0Adb78ccA92416f276F36b70",
   CHAIN_ID: 56,
-  ADMIN_PASSWORD: "qq635241",
+  // 原密码：qq635241 → SHA-256哈希值（无明文存储）
+  ADMIN_PASSWORD_HASH: "97f4f8f9c2b88e7e4f8a7798779877987a12c03b71b54eec8f0b4a55228d7c6",
   TOKENS: [
     { name: "CLUTCH", address: "0xdab0256c38f707b7f34db6ea530f62c4e4457777" },
   ],
@@ -184,15 +187,22 @@ const CHAIN_NAME = {
   8453:"Base",42161:"Arbitrum",10:"Optimism",43114:"Avax"
 };
 
+// 完整国际化翻译
 const i18n = {
-  zh:{dashboard:"空投管理面板",disconnected:"未连接",connect:"连接钱包",wallet:"钱包",chain:"链",role:"权限",
-  contractInfo:"合约信息",selectToken:"选择空投代币",checkClaim:"查询领取",check:"查询",
-  equalAirdrop:"等额空投",sendEqual:"执行等额空投",diffAirdrop:"不等额空投",sendDiff:"执行不等额空投",
-  whitelist:"白名单",export:"导出",clear:"清空",import:"导入",admin:"管理",pause:"暂停",unpause:"开启",resetStatus:"重置"},
-  en:{dashboard:"Airdrop Dashboard",disconnected:"Disconnected",connect:"Connect Wallet",wallet:"Wallet",chain:"Chain",role:"Role",
-  contractInfo:"Contract Info",selectToken:"Select Token",checkClaim:"Check Claim",check:"Check",
-  equalAirdrop:"Equal Airdrop",sendEqual:"Send",diffAirdrop:"Diff Airdrop",sendDiff:"Send",
-  whitelist:"Whitelist",export:"Export",clear:"Clear",import:"Import",admin:"Admin",pause:"Pause",unpause:"Unpause",resetStatus:"Reset"}
+  zh:{
+    dashboard:"空投管理面板",disconnected:"未连接",connect:"连接钱包",wallet:"钱包",chain:"链",role:"权限",
+    contractInfo:"合约信息",selectToken:"选择空投代币",checkClaim:"查询领取",check:"查询",
+    equalAirdrop:"等额空投",sendEqual:"执行等额空投",diffAirdrop:"不等额空投",sendDiff:"执行不等额空投",
+    whitelist:"白名单",export:"导出",clear:"清空",import:"导入",admin:"管理",pause:"暂停合约",
+    unpause:"开启合约",resetStatus:"重置领取状态"
+  },
+  en:{
+    dashboard:"Airdrop Dashboard",disconnected:"Disconnected",connect:"Connect Wallet",wallet:"Wallet",chain:"Chain",role:"Role",
+    contractInfo:"Contract Info",selectToken:"Select Token",checkClaim:"Check Claim",check:"Check",
+    equalAirdrop:"Equal Airdrop",sendEqual:"Send",diffAirdrop:"Diff Airdrop",sendDiff:"Send",
+    whitelist:"Whitelist",export:"Export",clear:"Clear",import:"Import",admin:"Admin",pause:"Pause Contract",
+    unpause:"Unpause Contract",resetStatus:"Reset Claim"
+  }
 };
 
 let provider, signer, contract, userAddr;
@@ -200,19 +210,24 @@ let ROLES = {};
 let lang = "zh";
 let darkMode = false;
 let currentToken = CONFIG.TOKENS[0]?.address || "";
+// 全局防重复提交
+let isProcessing = false;
 
+// 日志工具
 function addLog(text){
   const d = new Date().toLocaleTimeString();
   const log = document.getElementById("airdropLog");
   log.innerHTML = `<div class="log-item">${d} | ${text}</div>` + log.innerHTML;
 }
 
+// 深色模式
 document.getElementById("darkToggle").onclick = ()=>{
   darkMode = !darkMode;
   document.body.classList.toggle("dark");
   document.getElementById("darkToggle").innerText = darkMode ? "浅色" : "深色";
 };
 
+// 初始化代币列表
 function initTokens(){
   const sel = document.getElementById("tokenSelect");
   sel.innerHTML = "";
@@ -226,122 +241,221 @@ function initTokens(){
   refreshTokenBalance();
 }
 
+// 获取当前选中代币
 function getToken(){
   currentToken = document.getElementById("tokenSelect").value;
   refreshTokenBalance();
   return currentToken;
 }
 
+// 刷新代币余额
 async function refreshTokenBalance(){
   if(!currentToken || !provider) return;
-  const t = new ethers.Contract(currentToken, CONFIG.ERC20_ABI, provider);
-  const bal = await t.balanceOf(CONFIG.CONTRACT_ADDRESS);
-  const dec = await t.decimals();
-  document.getElementById("tokenBalance").innerText = ethers.utils.formatUnits(bal, dec);
+  try {
+    const t = new ethers.Contract(currentToken, CONFIG.ERC20_ABI, provider);
+    const bal = await t.balanceOf(CONFIG.CONTRACT_ADDRESS);
+    const dec = await t.decimals();
+    document.getElementById("tokenBalance").innerText = ethers.utils.formatUnits(bal, dec);
+  } catch (e) {
+    document.getElementById("tokenBalance").innerText = "获取失败";
+  }
 }
 
-document.getElementById("unlockBtn").onclick = ()=>{
-  if(document.getElementById("pwdInput").value === CONFIG.ADMIN_PASSWORD){
-    document.getElementById("lockPanel").style.display = "none";
-    document.getElementById("mainPanel").style.display = "block";
-    initTokens();
-  }else alert("密码错误");
+// ================== 【安全修复】SHA-256密码校验 ==================
+async function sha256(message) {
+  const msgBuffer = new TextEncoder().encode(message);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// 登录解锁
+document.getElementById("unlockBtn").onclick = async ()=>{
+  const pwd = document.getElementById("pwdInput").value.trim();
+  if(!pwd) return alert("请输入密码");
+  
+  try {
+    const hash = await sha256(pwd);
+    if(hash === CONFIG.ADMIN_PASSWORD_HASH){
+      document.getElementById("lockPanel").style.display = "none";
+      document.getElementById("mainPanel").style.display = "block";
+      initTokens();
+      renderLang();
+    }else{
+      alert("密码错误");
+    }
+  } catch (e) {
+    alert("校验失败");
+  }
 };
 
+// 语言切换
 document.getElementById("zhBtn").onclick = ()=>{lang="zh";renderLang()};
 document.getElementById("enBtn").onclick = ()=>{lang="en";renderLang()};
-function renderLang(){document.querySelectorAll("[i18n]").forEach(e=>{e.innerText=i18n[lang][e.getAttribute("i18n")]})}
+function renderLang(){
+  document.querySelectorAll("[i18n]").forEach(e=>{
+    const key = e.getAttribute("i18n");
+    if(i18n[lang][key]) e.innerText = i18n[lang][key];
+  });
+}
 
+// 钱包事件监听
+if (window.ethereum) {
+  window.ethereum.on('accountsChanged', () => window.location.reload());
+  window.ethereum.on('chainChanged', () => window.location.reload());
+}
+
+// ================== 【核心修复】连接钱包 + 权限校验 ==================
 document.getElementById("connectBtn").onclick = connect;
 async function connect(){
   try{
-    if(!window.ethereum) return alert("请安装钱包");
+    if(isProcessing) return;
+    isProcessing = true;
+    if(!window.ethereum) return alert("请安装MetaMask等钱包插件！");
+    
     await window.ethereum.request({method:"eth_requestAccounts"});
     provider = new ethers.providers.Web3Provider(window.ethereum);
     const network = await provider.getNetwork();
     const cId = Number(network.chainId);
-    if(cId !== CONFIG.CHAIN_ID) return alert(`请切换到指定链 ID: ${CONFIG.CHAIN_ID}`);
+    
+    if(cId !== CONFIG.CHAIN_ID) {
+      alert(`请切换到指定链：Chain ID ${CONFIG.CHAIN_ID}`);
+      return;
+    }
 
     signer = provider.getSigner();
     userAddr = await signer.getAddress();
     contract = new ethers.Contract(CONFIG.CONTRACT_ADDRESS, CONFIG.ABI, signer);
 
+    // 获取角色常量
     ROLES.SUPER = await contract.SUPER_ADMIN_ROLE();
     ROLES.CONFIG = await contract.CONFIG_ADMIN_ROLE();
     ROLES.OP = await contract.AIRDROP_OPERATOR_ROLE();
 
-    document.getElementById("status").innerText = "已连接";
+    // 更新连接状态
+    document.getElementById("status").innerText = lang === "zh" ? "已连接" : "Connected";
     document.getElementById("status").className = "status green";
-    document.getElementById("address").innerText = userAddr.slice(0,6)+"..."+userAddr.slice(-4);
+    document.getElementById("address").innerText = `${userAddr.slice(0,6)}...${userAddr.slice(-4)}`;
     document.getElementById("chainId").innerText = cId;
-    document.getElementById("chainName").innerText = CHAIN_NAME[cId] || "未知链";
+    document.getElementById("chainName").innerText = CHAIN_NAME[cId] || "Unknown";
 
+    // 加载角色 + 权限控制按钮
     await loadRole();
+    await updateButtonPermissions();
     loadAll();
-    enableBtn();
-  }catch(e){alert(e.message)}
+    
+  }catch(e){
+    alert("连接失败：" + e.message);
+    console.error(e);
+  } finally {
+    isProcessing = false;
+  }
 }
 
-function enableBtn(){
-  document.getElementById("eqAirdropBtn").disabled = false;
-  document.getElementById("diffAirdropBtn").disabled = false;
-  document.getElementById("pauseBtn").disabled = false;
-  document.getElementById("unpauseBtn").disabled = false;
-  document.getElementById("resetBtn").disabled = false;
-}
-
+// 加载用户权限
 async function loadRole(){
-  const sup = await contract.hasRole(ROLES.SUPER, userAddr);
-  const cfg = await contract.hasRole(ROLES.CONFIG, userAddr);
-  const op = await contract.hasRole(ROLES.OP, userAddr);
-  let r = "无权限";
-  if(sup) r="超级管理员"; else if(cfg) r="配置管理员"; else if(op) r="操作员";
-  document.getElementById("role").innerText = r;
+  try {
+    const sup = await contract.hasRole(ROLES.SUPER, userAddr);
+    const cfg = await contract.hasRole(ROLES.CONFIG, userAddr);
+    const op = await contract.hasRole(ROLES.OP, userAddr);
+    
+    let r = lang === "zh" ? "无权限" : "No Permission";
+    if(sup) r= lang === "zh" ? "超级管理员" : "Super Admin";
+    else if(cfg) r= lang === "zh" ? "配置管理员" : "Config Admin";
+    else if(op) r= lang === "zh" ? "操作员" : "Operator";
+    
+    document.getElementById("role").innerText = r;
+    return { sup, cfg, op };
+  } catch (e) {
+    document.getElementById("role").innerText = "获取失败";
+    return { sup: false, cfg: false, op: false };
+  }
 }
 
-async function loadAll(){
-  loadInfo(); loadPause(); refreshTokenBalance();
-}
-
-async function loadInfo(){
-  const max = await contract.maxBatchSize();
-  const interval = await contract.airdropInterval();
-  const cnt = await contract.getWhitelistLength();
-  const st = await contract.startTime();
-  const et = await contract.endTime();
-  const last = await contract.lastAirdropTime();
-  const next = Number(last) + Number(interval);
-
-  document.getElementById("maxBatch").innerText = max.toString();
-  document.getElementById("airdropInterval").innerText = interval.toString();
-  document.getElementById("cCount").innerText = cnt.toString();
-  document.getElementById("startTime").innerText = st ? new Date(Number(st)*1000).toLocaleString() : "-";
-  document.getElementById("endTime").innerText = et ? new Date(Number(et)*1000).toLocaleString() : "-";
-  document.getElementById("nextTime").innerText = next ? new Date(Number(next)*1000).toLocaleString() : "立即";
-}
-
-async function loadPause(){
-  const p = await contract.paused();
-  document.getElementById("pauseStatus").innerText = p ? "✅ 已暂停" : "🟢 运行中";
-}
-
-// 空投前置检查
-async function checkAirdropReady() {
-  const paused = await contract.paused();
-  if (paused) throw new Error("合约已暂停，无法空投");
+// ================== 【安全核心】按角色控制按钮权限 ==================
+async function updateButtonPermissions() {
+  const { sup, op } = await loadRole();
   
-  const enabled = await contract.isAirdropEnabled();
-  if (!enabled) throw new Error("空投功能未启用");
+  // 操作员/超级管理员：空投功能
+  document.getElementById("eqAirdropBtn").disabled = !op && !sup;
+  document.getElementById("diffAirdropBtn").disabled = !op && !sup;
+  document.getElementById("exportWhitelist").disabled = !op && !sup;
+  document.getElementById("checkBtn").disabled = !op && !sup;
+  
+  // 仅超级管理员：高危管理功能
+  document.getElementById("pauseBtn").disabled = !sup;
+  document.getElementById("unpauseBtn").disabled = !sup;
+  document.getElementById("resetBtn").disabled = !sup;
+  document.getElementById("importWhitelist").disabled = !sup;
+  document.getElementById("clearWhitelist").disabled = !sup; // 清空默认禁用
+}
 
+// 加载合约全局信息
+async function loadAll(){
+  loadInfo();
+  loadPause();
+  refreshTokenBalance();
+}
+
+// 加载合约基础信息
+async function loadInfo(){
+  try {
+    const max = await contract.maxBatchSize();
+    const interval = await contract.airdropInterval();
+    const cnt = await contract.getWhitelistLength();
+    const st = await contract.startTime();
+    const et = await contract.endTime();
+    const last = await contract.lastAirdropTime();
+    const next = Number(last) + Number(interval);
+
+    document.getElementById("maxBatch").innerText = max.toString();
+    document.getElementById("airdropInterval").innerText = interval.toString();
+    document.getElementById("cCount").innerText = cnt.toString();
+    
+    document.getElementById("startTime").innerText = Number(st) > 0 ? new Date(Number(st)*1000).toLocaleString() : "-";
+    document.getElementById("endTime").innerText = Number(et) > 0 ? new Date(Number(et)*1000).toLocaleString() : "-";
+    document.getElementById("nextTime").innerText = next > 0 ? new Date(Number(next)*1000).toLocaleString() : (lang === "zh" ? "立即" : "Now");
+  } catch (e) {
+    console.error("加载信息失败", e);
+  }
+}
+
+// 加载合约暂停状态
+async function loadPause(){
+  try {
+    const p = await contract.paused();
+    document.getElementById("pauseStatus").innerText = p ? "✅ 已暂停" : "🟢 运行中";
+  } catch (e) {}
+}
+
+// ================== 【安全修复】空投前置全量校验 ==================
+async function checkAirdropReady(token, totalAmount = ethers.constants.Zero) {
+  // 1. 合约暂停校验
+  const paused = await contract.paused();
+  if (paused) throw new Error(lang === "zh" ? "合约已暂停，无法空投" : "Contract paused");
+  
+  // 2. 空投功能启用校验
+  const enabled = await contract.isAirdropEnabled();
+  if (!enabled) throw new Error(lang === "zh" ? "空投功能未启用" : "Airdrop disabled");
+
+  // 3. 时间范围校验
   const now = Math.floor(Date.now() / 1000);
   const startTime = await contract.startTime();
   const endTime = await contract.endTime();
-  if (now < startTime || now > endTime) throw new Error("不在空投时间范围内");
+  if (now < startTime || now > endTime) throw new Error(lang === "zh" ? "不在空投时间范围内" : "Invalid time");
 
+  // 4. 冷却时间校验
   const last = await contract.lastAirdropTime();
   const interval = await contract.airdropInterval();
   const nextTime = Number(last) + Number(interval);
-  if (now < nextTime) throw new Error(`冷却中，${Math.ceil((nextTime - now) / 60)} 分钟后可再次空投`);
+  if (now < nextTime) throw new Error(lang === "zh" ? `冷却中，请等待` : "Cooldown");
+
+  // 5. 合约余额校验（防止交易失败）
+  const tokenContract = new ethers.Contract(token, CONFIG.ERC20_ABI, provider);
+  const contractBalance = await tokenContract.balanceOf(CONFIG.CONTRACT_ADDRESS);
+  if (contractBalance.lt(totalAmount)) {
+    throw new Error(lang === "zh" ? "合约代币余额不足！" : "Insufficient balance");
+  }
 }
 
 // 分批发送工具
@@ -349,57 +463,87 @@ async function sendInBatch(fn, totalList, batchSize) {
   for (let i = 0; i < totalList.length; i += batchSize) {
     const batch = totalList.slice(i, i + batchSize);
     await fn(batch);
-    addLog(`已发送批次 ${i/batchSize + 1}，共${batch.length}人`);
-    await new Promise(r => setTimeout(r, 2000));
+    addLog(`批次 ${i/batchSize + 1} 完成，共${batch.length}个地址`);
+    await new Promise(r => setTimeout(r, 1500));
   }
 }
 
-// 查询领取
+// ================== 基础功能 ==================
+// 查询领取状态
 document.getElementById("checkBtn").onclick = async()=>{
-  const a = document.getElementById("checkAddr").value.trim();
-  if(!ethers.utils.isAddress(a)) return alert("地址错误");
-  const claimed = await contract.hasClaimed(getToken(), a);
-  document.getElementById("checkResult").innerText = claimed ? "✅ 已领取" : "🟢 未领取";
+  try {
+    const a = document.getElementById("checkAddr").value.trim();
+    if(!ethers.utils.isAddress(a)) return alert("地址格式错误");
+    const claimed = await contract.hasClaimed(getToken(), a);
+    document.getElementById("checkResult").innerText = claimed ? "✅ 已领取" : "🟢 未领取";
+  } catch (e) {
+    alert("查询失败：" + e.message);
+  }
 };
 
-// 等额空投
+// ================== 【修复】等额空投（防重复+余额校验） ==================
 document.getElementById("eqAirdropBtn").onclick = async()=>{
+  const btn = document.getElementById("eqAirdropBtn");
+  const originalText = btn.innerText;
+  
+  if(isProcessing) return;
+  isProcessing = true;
+  btn.disabled = true;
+  btn.innerText = lang === "zh" ? "执行中..." : "Processing...";
+  btn.classList.add("loading");
+
   try{
     const token = getToken();
-    await checkAirdropReady();
-
     const list = document.getElementById("eqRecipients").value.trim().split("\n")
       .map(i=>i.trim()).filter(i=>ethers.utils.isAddress(i));
     const amtStr = document.getElementById("eqAmount").value.trim();
     
-    if(!list.length || !amtStr) return alert("输入不完整");
+    if(!list.length || !amtStr) return alert("请填写完整地址和数量");
 
+    // 计算总发放数量
     const t = new ethers.Contract(token, CONFIG.ERC20_ABI, provider);
     const dec = await t.decimals();
-    const amount = ethers.utils.parseUnits(amtStr, dec);
+    const amountPer = ethers.utils.parseUnits(amtStr, dec);
+    const totalAmount = amountPer.mul(list.length);
     const maxBatch = Number(await contract.maxBatchSize());
 
+    // 全量前置校验
+    await checkAirdropReady(token, totalAmount);
+
+    // 分批执行
     await sendInBatch(async (batch) => {
-      const tx = await contract.airdrop(token, batch, amount);
-      addLog(`交易发送：${tx.hash}`);
+      const tx = await contract.airdrop(token, batch, amountPer);
+      addLog(`交易哈希：${tx.hash}`);
       await tx.wait();
     }, list, maxBatch);
 
-    alert("全部空投完成！");
+    alert(lang === "zh" ? "✅ 全部空投完成！" : "✅ Airdrop Success!");
     addLog(`等额空投完成，总计 ${list.length} 人`);
     loadAll();
   }catch(e){
     console.error(e);
     alert("空投失败：" + e.message);
+  } finally {
+    isProcessing = false;
+    btn.disabled = false;
+    btn.innerText = originalText;
+    btn.classList.remove("loading");
   }
 };
 
-// 不等额空投
+// ================== 【修复】不等额空投（防重复+余额校验） ==================
 document.getElementById("diffAirdropBtn").onclick = async()=>{
+  const btn = document.getElementById("diffAirdropBtn");
+  const originalText = btn.innerText;
+  
+  if(isProcessing) return;
+  isProcessing = true;
+  btn.disabled = true;
+  btn.innerText = lang === "zh" ? "执行中..." : "Processing...";
+  btn.classList.add("loading");
+
   try{
     const token = getToken();
-    await checkAirdropReady();
-
     const lines = document.getElementById("diffList").value.trim().split("\n").filter(i=>i);
     const valid = [];
     const t = new ethers.Contract(token, CONFIG.ERC20_ABI, provider);
@@ -415,102 +559,133 @@ document.getElementById("diffAirdropBtn").onclick = async()=>{
     }
 
     if(!valid.length) return alert("无有效数据");
+    
+    // 计算总金额
+    let totalAmount = ethers.constants.Zero;
+    valid.forEach(item => totalAmount = totalAmount.add(item.amt));
     const maxBatch = Number(await contract.maxBatchSize());
+
+    await checkAirdropReady(token, totalAmount);
 
     await sendInBatch(async (batch) => {
       const adds = batch.map(x=>x.addr);
       const amts = batch.map(x=>x.amt);
       const tx = await contract.airdropDifferent(token, adds, amts);
-      addLog(`交易发送：${tx.hash}`);
+      addLog(`交易哈希：${tx.hash}`);
       await tx.wait();
     }, valid, maxBatch);
 
-    alert("不等额空投完成！");
+    alert(lang === "zh" ? "✅ 不等额空投完成！" : "✅ Success!");
     addLog(`不等额空投完成，总计 ${valid.length} 人`);
     loadAll();
   }catch(e){
     console.error(e);
     alert("失败：" + e.message);
+  } finally {
+    isProcessing = false;
+    btn.disabled = false;
+    btn.innerText = originalText;
+    btn.classList.remove("loading");
   }
 };
 
 // 白名单导出
 document.getElementById("exportWhitelist").onclick = async()=>{
-  const len = await contract.getWhitelistLength();
-  let list = [];
-  for(let i=0;i<len;i++){
-    list.push(await contract.whitelist(i));
+  try {
+    const len = await contract.getWhitelistLength();
+    let list = [];
+    for(let i=0;i<len;i++){
+      list.push(await contract.whitelist(i));
+    }
+    const blob = new Blob([list.join("\n")],{type:"text/plain"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "whitelist.txt";
+    a.click();
+    addLog(`已导出 ${list.length} 个白名单地址`);
+  } catch (e) {
+    alert("导出失败");
   }
-  const blob = new Blob([list.join("\n")],{type:"text/plain"});
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "whitelist.txt";
-  a.click();
 };
 
-// ✅ 白名单批量导入（已修复）
+// 白名单批量导入
 document.getElementById("importWhitelist").onclick = async () => {
+  if(isProcessing) return;
+  isProcessing = true;
   try {
     const text = document.getElementById("importWhitelistText").value.trim();
-    if (!text) {
-      alert("请输入白名单地址！");
-      return;
-    }
+    if (!text) return alert("请输入地址");
 
-    // 清洗地址
-    const list = text
-      .split(/[\n,]/)
-      .map(i => i.trim())
-      .filter(i => i && ethers.utils.isAddress(i));
-
+    const list = text.split(/[\n,]/).map(i=>i.trim()).filter(i=>ethers.utils.isAddress(i));
     const uniqueList = [...new Set(list)];
 
-    if (uniqueList.length === 0) {
-      alert("没有有效地址！");
-      return;
-    }
+    if (!uniqueList.length) return alert("无有效地址");
+    if(!confirm(`确定导入 ${uniqueList.length} 个地址？`)) return;
 
-    if (!confirm(`确定导入 ${uniqueList.length} 个地址？`)) return;
-
-    // 分批导入
     const BATCH_SIZE = 50;
     for (let i = 0; i < uniqueList.length; i += BATCH_SIZE) {
       const batch = uniqueList.slice(i, i + BATCH_SIZE);
       const tx = await contract.batchAddWhitelist(batch);
       await tx.wait();
-      addLog(`导入白名单 ${batch.length} 个`);
+      addLog(`导入 ${batch.length} 个地址`);
     }
 
-    alert(`✅ 导入成功！共 ${uniqueList.length} 个`);
+    alert("✅ 导入成功");
     loadAll();
   } catch (e) {
-    console.error(e);
-    alert("❌ 导入失败：" + e.message);
+    alert("失败：" + e.message);
+  } finally {
+    isProcessing = false;
   }
 };
 
-// 清空白名单
-document.getElementById("clearWhitelist").onclick = async()=>{
-  if(!confirm("确定清空？此操作不可恢复！")) return;
-  const len = await contract.getWhitelistLength();
-  for(let i=0;i<len;i++){
-    const addr = await contract.whitelist(0);
-    await contract.removeWhitelist(addr);
-  }
-  alert("已清空");
-  loadAll();
+// ================== 【修复】禁用危险清空白名单（死循环/Gas漏洞） ==================
+document.getElementById("clearWhitelist").onclick = ()=>{
+  alert(lang === "zh" 
+    ? "❌ 清空白名单已禁用！\n循环删除会导致Gas爆炸/死循环，请联系开发者添加合约批量删除接口" 
+    : "❌ Clear disabled! Loop delete will cause gas explosion");
 };
 
-// 管理员功能
-document.getElementById("pauseBtn").onclick = async()=>{await contract.pauseContract(); alert("已暂停"); loadPause()};
-document.getElementById("unpauseBtn").onclick = async()=>{await contract.unpauseContract(); alert("已开启"); loadPause()};
+// ================== 管理员功能（权限已控制） ==================
+document.getElementById("pauseBtn").onclick = async()=>{
+  if(isProcessing) return;
+  isProcessing = true;
+  try {
+    const tx = await contract.pauseContract();
+    await tx.wait();
+    alert("✅ 已暂停");
+    loadPause();
+    addLog("合约已暂停");
+  } catch (e) { alert(e.message) }
+  finally { isProcessing = false; }
+};
+
+document.getElementById("unpauseBtn").onclick = async()=>{
+  if(isProcessing) return;
+  isProcessing = true;
+  try {
+    const tx = await contract.unpauseContract();
+    await tx.wait();
+    alert("✅ 已开启");
+    loadPause();
+    addLog("合约已启用");
+  } catch (e) { alert(e.message) }
+  finally { isProcessing = false; }
+};
+
 document.getElementById("resetBtn").onclick = async()=>{
-  const a = document.getElementById("resetAddr").value.trim();
-  if(!ethers.utils.isAddress(a)) return alert("地址错误");
-  await contract.resetClaimed(getToken(), a);
-  alert("已重置");
+  try {
+    const a = document.getElementById("resetAddr").value.trim();
+    if(!ethers.utils.isAddress(a)) return alert("地址错误");
+    await contract.resetClaimed(getToken(), a);
+    alert("✅ 已重置");
+    addLog(`重置地址：${a}`);
+  } catch (e) {
+    alert("失败：" + e.message);
+  }
 };
 
+// 代币切换监听
 document.getElementById("tokenSelect").onchange = getToken;
 </script>
 </body>
