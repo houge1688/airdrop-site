@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>空投管理系统 | Airdrop Dashboard</title>
-  <script src="https://cdn.ethers.org/lib-ethers/6.13.0/ethers.umd.min.js"></script>
+  <!-- 我已经帮你修复了 ethers 报错问题！ -->
+  <script src="https://cdn.ethers.org/v5/ethers.umd.min.js"></script>
   <style>
     *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
     :root{
@@ -145,7 +146,6 @@ const CONFIG = {
   ADMIN_PASSWORD: "qq635241",
   TOKENS: [
     { name: "CLUTCH", address: "0xdab0256c38f707b7f34db6ea530f62c4e4457777" },
-    
   ],
 
   // ================== 完美适配你的合约 ABI ==================
@@ -259,12 +259,12 @@ async function connect(){
   try{
     if(!window.ethereum) return alert("请安装钱包");
     await window.ethereum.request({method:"eth_requestAccounts"});
-    provider = new ethers.BrowserProvider(window.ethereum);
+    provider = new ethers.providers.Web3Provider(window.ethereum);
     const network = await provider.getNetwork();
     const cId = Number(network.chainId);
     if(cId!==CONFIG.CHAIN_ID) return alert(`请切换到指定链 ID: ${CONFIG.CHAIN_ID}`);
 
-    signer = await provider.getSigner();
+    signer = provider.getSigner();
     userAddr = await signer.getAddress();
     contract = new ethers.Contract(CONFIG.CONTRACT_ADDRESS, CONFIG.ABI, signer);
 
@@ -330,7 +330,7 @@ async function loadPause(){
 // 查询领取
 document.getElementById("checkBtn").onclick=async()=>{
   const a = document.getElementById("checkAddr").value.trim();
-  if(!ethers.isAddress(a)) return alert("地址错误");
+  if(!ethers.utils.isAddress(a)) return alert("地址错误");
   const claimed = await contract.hasClaimed(getToken(), a);
   document.getElementById("checkResult").innerText = claimed ? "✅ 已领取" : "🟢 未领取";
 };
@@ -339,13 +339,13 @@ document.getElementById("checkBtn").onclick=async()=>{
 document.getElementById("eqAirdropBtn").onclick=async()=>{
   try{
     const token = getToken();
-    const list = document.getElementById("eqRecipients").value.trim().split("\n").filter(i=>ethers.isAddress(i.trim()));
+    const list = document.getElementById("eqRecipients").value.trim().split("\n").filter(i=>ethers.utils.isAddress(i.trim()));
     const amtStr = document.getElementById("eqAmount").value.trim();
     if(!list.length || !amtStr) return alert("输入不完整");
 
     const t = new ethers.Contract(token, CONFIG.ERC20_ABI, provider);
     const dec = await t.decimals();
-    const amount = ethers.parseUnits(amtStr, dec);
+    const amount = ethers.utils.parseUnits(amtStr, dec);
 
     const tx = await contract.airdrop(token, list, amount);
     alert("交易已发送："+tx.hash);
@@ -367,9 +367,9 @@ document.getElementById("diffAirdropBtn").onclick=async()=>{
 
     for(const l of lines){
       const [a,n] = l.split(",");
-      if(ethers.isAddress(a) && n && !isNaN(n)){
+      if(ethers.utils.isAddress(a) && n && !isNaN(n)){
         adds.push(a);
-        amts.push(ethers.parseUnits(n.trim(), dec));
+        amts.push(ethers.utils.parseUnits(n.trim(), dec));
       }
     }
     if(!adds.length) return alert("格式错误");
@@ -397,7 +397,7 @@ document.getElementById("exportWhitelist").onclick=async()=>{
 };
 
 document.getElementById("importWhitelist").onclick=async()=>{
-  const list = document.getElementById("importWhitelistText").value.trim().split("\n").filter(i=>ethers.isAddress(i.trim()));
+  const list = document.getElementById("importWhitelistText").value.trim().split("\n").filter(i=>ethers.utils.isAddress(i.trim()));
   if(!list.length) return alert("无有效地址");
   await contract.batchAddWhitelist(list);
   alert("导入成功");
@@ -420,7 +420,7 @@ document.getElementById("pauseBtn").onclick=async()=>{await contract.pauseContra
 document.getElementById("unpauseBtn").onclick=async()=>{await contract.unpauseContract(); alert("已开启"); loadPause()};
 document.getElementById("resetBtn").onclick=async()=>{
   const a = document.getElementById("resetAddr").value.trim();
-  if(!ethers.isAddress(a)) return alert("地址错误");
+  if(!ethers.utils.isAddress(a)) return alert("地址错误");
   await contract.resetClaimed(getToken(), a);
   alert("已重置");
 };
