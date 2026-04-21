@@ -1,424 +1,431 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AutoQueueAirdropV6 终极管理面板</title>
-    <script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
-        body { background: #f5f7fa; padding: 12px; max-width: 1000px; margin: 0 auto; }
-        .container { background: white; padding: 16px; border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
-        .header { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
-        @media (min-width: 600px) { .header { flex-direction: row; justify-content: space-between; align-items: center; } }
-        h1 { font-size: 20px; color: #111827; }
-        .btn { padding: 10px 16px; border: none; border-radius: 8px; background: #2563eb; color: white; cursor: pointer; font-size: 14px; transition: 0.2s; width: 100%; margin: 4px 0; }
-        @media (min-width: 600px) { .btn { width: auto; } }
-        .btn:hover { background: #1d4ed8; }
-        .btn-danger { background: #dc2626; }
-        .btn-success { background: #16a34a; }
-        .btn-warning { background: #f59e0b; }
-        .section { margin: 16px 0; padding: 16px; border: 1px solid #e5e7eb; border-radius: 10px; }
-        .section h3 { font-size: 16px; margin-bottom: 12px; color: #1f2937; }
-        input, textarea { width: 100%; padding: 10px 12px; margin: 8px 0; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; }
-        textarea { resize: vertical; min-height: 100px; }
-        .info-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin: 12px 0; }
-        @media (min-width: 600px) { .info-grid { grid-template-columns: repeat(2, 1fr); } }
-        @media (min-width: 900px) { .info-grid { grid-template-columns: repeat(3, 1fr); } }
-        .info-item { padding: 10px; background: #f9fafb; border-radius: 6px; font-size: 13px; word-break: break-all; }
-        .status { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; }
-        .status-normal { background: #dcfce7; color: #166534; }
-        .status-paused { background: #fef2f2; color: #991b1b; }
-        .tip { font-size: 12px; color: #6b7280; margin-top: 4px; }
-        #walletInfo { padding: 10px; background: #eff6ff; border-radius: 8px; font-size: 13px; word-break: break-all; }
-        .record-list { max-height: 380px; overflow-y: auto; margin-top: 10px; border: 1px solid #eee; border-radius: 8px; }
-        .record-item { padding: 10px 12px; border-bottom: 1px solid #f3f4f6; font-size: 12px; }
-        .record-success { border-left: 3px solid #16a34a; }
-        .record-fail { border-left: 3px solid #dc2626; }
-        .record-time { color: #6b7280; margin-bottom: 4px; }
-        .record-tx { color: #2563eb; word-break: break-all; }
-        .flex-row { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-        .loading { color: #6b7280; padding: 10px; text-align: center; }
-        .export-btn { background: #115ea3 !important; margin-top: 8px; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>空投管理系统 | Airdrop Dashboard</title>
+  <script src="https://cdn.ethers.org/lib-ethers/6.13.0/ethers.umd.min.js"></script>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif}
+    :root{
+      --bg:#f8fafc;
+      --card:#fff;
+      --text:#111;
+      --gray:#444;
+      --line:#e2e8f0;
+    }
+    .dark{
+      --bg:#0f172a;
+      --card:#1e293b;
+      --text:#fff;
+      --gray:#cbd5e1;
+      --line:#334155;
+    }
+    body{background:var(--bg);padding:20px;max-width:700px;margin:0 auto;color:var(--text)}
+    .card{background:var(--card);border-radius:16px;padding:22px;margin-bottom:16px;box-shadow:0 3px 15px rgba(0,0,0,0.04)}
+    .title{font-size:19px;font-weight:700;margin-bottom:14px}
+    .info{font-size:14px;color:var(--gray);margin:6px 0}
+    button{background:#4169e1;color:#fff;border:none;padding:13px 16px;border-radius:12px;font-size:15px;cursor:pointer;width:100%;margin-top:10px}
+    button:disabled{background:#475569;cursor:not-allowed}
+    button.danger{background:#ef4444}
+    button.success{background:#10b981}
+    button.warning{background:#f59e0b;color:#111}
+    input,textarea,select{width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;margin-top:8px;font-size:14px;background:var(--card);color:var(--text)}
+    .status{padding:7px 12px;border-radius:8px;font-size:13px;display:inline-block;margin-bottom:10px}
+    .green{background:#166534;color:#dcfce7}
+    .red{background:#991b1b;color:#fee2e2}
+    .gray{background:#475569;color:#f1f5f9}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .line{height:1px;background:var(--line);margin:14px 0}
+    #lockPanel{position:fixed;top:0;left:0;width:100%;height:100%;background:var(--bg);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px}
+    .top-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+    .lang-btn,.dark-btn{background:#475569;color:#fff;padding:6px 10px;border-radius:8px;width:auto}
+    .badge{display:inline-block;padding:4px 8px;border-radius:6px;background:#2563eb;color:#fff;font-size:12px;margin-left:6px}
+    .log{background:var(--bg);padding:10px;border-radius:8px;margin-top:8px;max-height:180px;overflow-y:auto;border:1px solid var(--line)}
+    .log-item{font-size:12px;color:var(--gray);padding:4px 0}
+    .token-label{margin-top:12px;font-weight:600;color:#60a5fa}
+  </style>
 </head>
+
 <body>
-<div class="container">
-    <div class="header">
-        <h1>AutoQueueAirdropV6 终极管理面板</h1>
-        <button id="connectWallet" class="btn">连接钱包（TP/MetaMask）</button>
-    </div>
 
-    <div id="walletInfo" style="display: none;">
-        <p>已连接：<span id="walletAddress"></span></p>
-        <p>当前身份：<span id="userRole"></span></p>
-    </div>
+<div id="lockPanel">
+  <div class="card" style="width:100%;max-width:400px">
+    <div class="title">管理员登录</div>
+    <input id="pwdInput" type="password" placeholder="输入后台密码">
+    <button id="unlockBtn">解锁进入</button>
+  </div>
+</div>
 
-    <div class="section">
-        <h3>📊 合约实时信息</h3>
-        <div class="info-grid">
-            <div class="info-item">代币地址：<span id="airdropToken"></span></div>
-            <div class="info-item">代币精度：<span id="tokenDecimals"></span></div>
-            <div class="info-item">触发门槛（BNB）：<span id="triggerAmount"></span></div>
-            <div class="info-item">单人奖励：<span id="rewardPerPerson"></span></div>
-            <div class="info-item">单次空投人数：<span id="batchSize"></span></div>
-            <div class="info-item">最大Gas：<span id="maxGasPrice"></span> Gwei</div>
-            <div class="info-item">运行状态：<span id="gasPausedStatus" class="status"></span></div>
-            <div class="info-item">剩余队列：<span id="queueLength"></span> 人</div>
-        </div>
-        <button id="refreshInfo" class="btn" style="margin-top:10px;">刷新数据</button>
-    </div>
+<div id="mainPanel" style="display:none">
 
-    <div class="section">
-        <h3>🚀 触发空投（授权用户）</h3>
-        <p class="tip">支付门槛BNB，自动执行批量空投</p>
-        <button id="triggerAirdrop" class="btn btn-success">执行空投</button>
+  <div class="top-bar">
+    <div>
+      <button id="zhBtn" class="lang-btn">中文</button>
+      <button id="enBtn" class="lang-btn">English</button>
     </div>
+    <button id="darkToggle" class="dark-btn">深色</button>
+  </div>
 
-    <div id="forceAirdropSection" class="section" style="display:none;">
-        <h3>⚡️ 管理员强制空投（无需BNB）</h3>
-        <button id="forceAirdrop" class="btn btn-warning">强制执行一批空投</button>
-    </div>
+  <div class="card">
+    <div class="title" i18n="dashboard">空投管理面板</div>
+    <div id="status" class="status gray" i18n="disconnected">未连接钱包</div>
+    <button id="connectBtn" i18n="connect">连接钱包</button>
+    <div class="info" i18n="wallet">钱包：<span id="address">-</span></div>
+    <div class="info" i18n="chain">链：<span id="chainName">-</span> (<span id="chainId">-</span>)</div>
+    <div class="info" i18n="role">权限：<span id="role" style="color:#fb7185;font-weight:600">-</span></div>
+    <div class="info">合约状态：<span id="pauseStatus">-</span></div>
 
-    <div class="section">
-        <h3>✅ 空投成功记录</h3>
-        <button id="exportSuccess" class="btn export-btn">导出 Excel</button>
-        <div id="successRecords" class="record-list">
-            <div class="loading">加载中...</div>
-        </div>
-    </div>
+    <div class="line"></div>
+    <div class="token-label" i18n="selectToken">选择空投代币</div>
+    <select id="tokenSelect"></select>
+    <div class="info">合约余额：<span id="tokenBalance">-</span></div>
+  </div>
 
-    <div class="section">
-        <h3>❌ 空投失败记录</h3>
-        <button id="exportFailed" class="btn export-btn">导出 Excel</button>
-        <div id="failedRecords" class="record-list">
-            <div class="loading">加载中...</div>
-        </div>
-    </div>
+  <div class="card">
+    <div class="title" i18n="contractInfo">合约信息</div>
+    <div class="info">白名单：<span id="cCount">0</span></div>
+    <div class="info">单次上限：<span id="maxBatch">0</span></div>
+    <div class="info">空投间隔：<span id="airdropInterval">0</span> 秒</div>
+    <div class="info">时间：<span id="startTime">-</span> ~ <span id="endTime">-</span></div>
+    <div class="info">下次可投：<span id="nextTime">-</span></div>
+  </div>
 
-    <div id="adminPanel" class="section" style="display: none;">
-        <h3>⚙️ 管理员功能</h3>
-        <div>
-            <h4>1. 批量添加空投地址</h4>
-            <p class="tip">一行一个地址</p>
-            <textarea id="candidateAddresses" placeholder="0x...&#10;0x..."></textarea>
-            <button id="addCandidates" class="btn">添加到队列</button>
-        </div>
-        <div style="margin-top:16px;">
-            <h4>2. 设置单人奖励</h4>
-            <input type="number" id="rewardAmount" placeholder="输入奖励数量（自动精度换算）">
-            <button id="setReward" class="btn">设置奖励</button>
-        </div>
-        <div style="margin-top:16px;">
-            <h4>3. 用户授权管理</h4>
-            <input type="text" id="authUser" placeholder="输入用户地址">
-            <div class="flex-row">
-                <button id="authBtn" class="btn">授权</button>
-                <button id="unAuthBtn" class="btn btn-danger">取消授权</button>
-            </div>
-        </div>
-        <div style="margin-top:16px;">
-            <h4>4. 资金提取</h4>
-            <div class="flex-row">
-                <button id="withdrawBNB" class="btn">提取全部BNB</button>
-                <button id="withdrawTokens" class="btn">提取全部代币</button>
-            </div>
-        </div>
+  <div class="card">
+    <div class="title" i18n="checkClaim">查询领取状态</div>
+    <input id="checkAddr" placeholder="0x...">
+    <button id="checkBtn" i18n="check">查询</button>
+    <div class="info" id="checkResult"></div>
+  </div>
+
+  <div class="card">
+    <div class="title" i18n="equalAirdrop">等额批量空投</div>
+    <textarea id="eqRecipients" rows="4" placeholder="一行一个地址"></textarea>
+    <input id="eqAmount" placeholder="发放数量（原生小数）">
+    <button id="eqAirdropBtn" disabled i18n="sendEqual">执行等额空投</button>
+  </div>
+
+  <div class="card">
+    <div class="title" i18n="diffAirdrop">不等额批量空投</div>
+    <textarea id="diffList" rows="6" placeholder="地址,数量"></textarea>
+    <button id="diffAirdropBtn" disabled i18n="sendDiff">执行不等额空投</button>
+  </div>
+
+  <div class="card">
+    <div class="title" i18n="whitelist">白名单</div>
+    <div class="grid">
+      <button id="exportWhitelist" i18n="export">导出</button>
+      <button id="clearWhitelist" class="danger" i18n="clear">清空</button>
     </div>
+    <textarea id="importWhitelistText" rows="3" placeholder="一行一个地址"></textarea>
+    <button id="importWhitelist" i18n="import">批量导入</button>
+  </div>
+
+  <div class="card">
+    <div class="title">管理功能</div>
+    <div class="grid">
+      <button id="pauseBtn" class="danger" disabled>暂停合约</button>
+      <button id="unpauseBtn" class="success" disabled>开启合约</button>
+    </div>
+    <input id="resetAddr" placeholder="重置领取地址">
+    <button id="resetBtn" disabled>重置领取状态</button>
+  </div>
+
+  <div class="card">
+    <div class="title">空投记录</div>
+    <div class="log" id="airdropLog"></div>
+  </div>
 </div>
 
 <script>
-const CONTRACT_ADDRESS = "0x592803b9bc246A1e9A789CeC3FAE31987cD07777";
-const RPC_URL = "https://bsc-dataseed.binance.org/";
-const BLOCK_RANGE = 200000;
+// ================== 【你只需要改这里！】 ==================
+const CONFIG = {
+  CONTRACT_ADDRESS: "0x01c75B7737A4604D0Adb78ccA92416f276F36b70",
+  CHAIN_ID: 56,       // 56=BSC, 97=BSC测试网, 1=ETH, 137=Polygon, 8453=Base
+  ADMIN_PASSWORD: "qq635241",
+  TOKENS: [
+    { name: "CLUTCH", address: "0xdab0256c38f707b7f34db6ea530f62c4e4457777" },
+    
+  ],
 
-const CONTRACT_ABI = [
-    "function owner() external view returns (address)",
-    "function airdropToken() external view returns (address)",
-    "function triggerAmount() external view returns (uint256)",
-    "function rewardPerPerson() external view returns (uint256)",
-    "function batchSize() external view returns (uint256)",
-    "function maxGasPrice() external view returns (uint256)",
-    "function isPausedByGas() external view returns (bool)",
-    "function authorizedUsers(address) external view returns (bool)",
-    "function getQueueLength() external view returns (uint256)",
-    "function getTokenDecimals() external view returns (uint8)",
-    "function authorizeUser(address,bool) external",
-    "function addCandidates(address[]) external",
-    "function setRewardAmount(uint256) external",
-    "function withdrawBNB() external",
-    "function withdrawTokens() external",
-    "function _executeAirdrop(uint256) external",
-    "event AirdropDone(uint256 count, uint256 bnbReceived, uint256 startIndex)",
-    "event TransferFailed(address indexed recipient, string reason)"
-];
+  // ================== 完美适配你的合约 ABI ==================
+  ABI: [
+    "function hasClaimed(address,address) view returns (bool)",
+    "function isWhitelisted(address) view returns (bool)",
+    "function whitelist(uint256) view returns (address)",
+    "function getWhitelistLength() view returns (uint256)",
+    "function maxBatchSize() view returns (uint256)",
+    "function airdropInterval() view returns (uint256)",
+    "function lastAirdropTime() view returns (uint256)",
+    "function startTime() view returns (uint256)",
+    "function endTime() view returns (uint256)",
+    "function paused() view returns (bool)",
+    "function isAirdropEnabled() view returns (bool)",
+    "function addWhitelist(address)",
+    "function batchAddWhitelist(address[])",
+    "function removeWhitelist(address)",
+    "function resetClaimed(address,address)",
+    "function airdrop(address,address[],uint256)",
+    "function airdropDifferent(address,address[],uint256[])",
+    "function pauseContract()",
+    "function unpauseContract()",
+    "function SUPER_ADMIN_ROLE() view returns (bytes32)",
+    "function CONFIG_ADMIN_ROLE() view returns (bytes32)",
+    "function AIRDROP_OPERATOR_ROLE() view returns (bytes32)",
+    "function hasRole(bytes32,address) view returns (bool)"
+  ],
 
-let provider, signer, contract;
-let userAddress, isOwner, isAuthorized;
-let tokenDecimals = 18;
-let successList = [];
-let failedList = [];
+  ERC20_ABI: [
+    "function balanceOf(address) view returns (uint256)",
+    "function decimals() view returns (uint8)"
+  ]
+};
 
-window.onload = function() {
-    if (typeof ethers === "undefined") {
-        alert("ethers.js 加载失败，请检查网络或刷新页面");
-        return;
+const CHAIN_NAME = {
+  1:"以太坊",5:"Goerli",56:"BSC",97:"BSC测试",137:"Polygon",
+  8453:"Base",42161:"Arbitrum",10:"Optimism",43114:"Avax"
+};
+
+const i18n = {
+  zh:{dashboard:"空投管理面板",disconnected:"未连接",connect:"连接钱包",wallet:"钱包",chain:"链",role:"权限",
+  contractInfo:"合约信息",selectToken:"选择空投代币",checkClaim:"查询领取",check:"查询",
+  equalAirdrop:"等额空投",sendEqual:"执行等额空投",diffAirdrop:"不等额空投",sendDiff:"执行不等额空投",
+  whitelist:"白名单",export:"导出",clear:"清空",import:"导入",admin:"管理",pause:"暂停",unpause:"开启",resetStatus:"重置"},
+  en:{dashboard:"Airdrop Dashboard",disconnected:"Disconnected",connect:"Connect Wallet",wallet:"Wallet",chain:"Chain",role:"Role",
+  contractInfo:"Contract Info",selectToken:"Select Token",checkClaim:"Check Claim",check:"Check",
+  equalAirdrop:"Equal Airdrop",sendEqual:"Send",diffAirdrop:"Diff Airdrop",sendDiff:"Send",
+  whitelist:"Whitelist",export:"Export",clear:"Clear",import:"Import",admin:"Admin",pause:"Pause",unpause:"Unpause",resetStatus:"Reset"}
+};
+
+let provider, signer, contract, userAddr;
+let ROLES = {};
+let lang = "zh";
+let darkMode = false;
+let currentToken = CONFIG.TOKENS[0]?.address || "";
+
+function addLog(text){
+  const d = new Date().toLocaleTimeString();
+  const log = document.getElementById("airdropLog");
+  log.innerHTML = `<div class="log-item">${d} | ${text}</div>` + log.innerHTML;
+}
+
+document.getElementById("darkToggle").onclick = ()=>{
+  darkMode = !darkMode;
+  document.body.classList.toggle("dark");
+  document.getElementById("darkToggle").innerText = darkMode ? "浅色" : "深色";
+};
+
+function initTokens(){
+  const sel = document.getElementById("tokenSelect");
+  sel.innerHTML = "";
+  CONFIG.TOKENS.forEach(t=>{
+    const opt = document.createElement("option");
+    opt.value = t.address;
+    opt.innerText = `${t.name} (${t.address.slice(0,6)}...)`;
+    sel.appendChild(opt);
+  });
+  currentToken = sel.value;
+  refreshTokenBalance();
+}
+
+function getToken(){
+  currentToken = document.getElementById("tokenSelect").value;
+  refreshTokenBalance();
+  return currentToken;
+}
+
+async function refreshTokenBalance(){
+  if(!currentToken || !provider) return;
+  const t = new ethers.Contract(currentToken, CONFIG.ERC20_ABI, provider);
+  const bal = await t.balanceOf(CONFIG.CONTRACT_ADDRESS);
+  const dec = await t.decimals();
+  document.getElementById("tokenBalance").innerText = ethers.formatUnits(bal, dec);
+}
+
+document.getElementById("unlockBtn").onclick = ()=>{
+  if(document.getElementById("pwdInput").value===CONFIG.ADMIN_PASSWORD){
+    document.getElementById("lockPanel").style.display="none";
+    document.getElementById("mainPanel").style.display="block";
+    initTokens();
+  }else alert("密码错误");
+};
+
+document.getElementById("zhBtn").onclick=()=>{lang="zh";renderLang()};
+document.getElementById("enBtn").onclick=()=>{lang="en";renderLang()};
+function renderLang(){document.querySelectorAll("[i18n]").forEach(e=>{e.innerText=i18n[lang][e.getAttribute("i18n")]})}
+
+document.getElementById("connectBtn").onclick=connect;
+async function connect(){
+  try{
+    if(!window.ethereum) return alert("请安装钱包");
+    await window.ethereum.request({method:"eth_requestAccounts"});
+    provider = new ethers.BrowserProvider(window.ethereum);
+    const network = await provider.getNetwork();
+    const cId = Number(network.chainId);
+    if(cId!==CONFIG.CHAIN_ID) return alert(`请切换到指定链 ID: ${CONFIG.CHAIN_ID}`);
+
+    signer = await provider.getSigner();
+    userAddr = await signer.getAddress();
+    contract = new ethers.Contract(CONFIG.CONTRACT_ADDRESS, CONFIG.ABI, signer);
+
+    ROLES.SUPER = await contract.SUPER_ADMIN_ROLE();
+    ROLES.CONFIG = await contract.CONFIG_ADMIN_ROLE();
+    ROLES.OP = await contract.AIRDROP_OPERATOR_ROLE();
+
+    document.getElementById("status").innerText="已连接";
+    document.getElementById("status").className="status green";
+    document.getElementById("address").innerText = userAddr.slice(0,6)+"..."+userAddr.slice(-4);
+    document.getElementById("chainId").innerText = cId;
+    document.getElementById("chainName").innerText = CHAIN_NAME[cId] || "未知链";
+
+    await loadRole();
+    loadAll();
+    enableBtn();
+  }catch(e){alert(e.message)}
+}
+
+function enableBtn(){
+  document.getElementById("eqAirdropBtn").disabled=false;
+  document.getElementById("diffAirdropBtn").disabled=false;
+  document.getElementById("pauseBtn").disabled=false;
+  document.getElementById("unpauseBtn").disabled=false;
+  document.getElementById("resetBtn").disabled=false;
+}
+
+async function loadRole(){
+  const sup = await contract.hasRole(ROLES.SUPER, userAddr);
+  const cfg = await contract.hasRole(ROLES.CONFIG, userAddr);
+  const op = await contract.hasRole(ROLES.OP, userAddr);
+  let r = "无权限";
+  if(sup) r="超级管理员"; else if(cfg) r="配置管理员"; else if(op) r="操作员";
+  document.getElementById("role").innerText=r;
+}
+
+async function loadAll(){
+  loadInfo(); loadPause(); refreshTokenBalance();
+}
+
+async function loadInfo(){
+  const max = await contract.maxBatchSize();
+  const interval = await contract.airdropInterval();
+  const cnt = await contract.getWhitelistLength();
+  const st = await contract.startTime();
+  const et = await contract.endTime();
+  const last = await contract.lastAirdropTime();
+  const next = Number(last) + Number(interval);
+
+  document.getElementById("maxBatch").innerText = max.toString();
+  document.getElementById("airdropInterval").innerText = interval.toString();
+  document.getElementById("cCount").innerText = cnt.toString();
+  document.getElementById("startTime").innerText = st ? new Date(Number(st)*1000).toLocaleString() : "-";
+  document.getElementById("endTime").innerText = et ? new Date(Number(et)*1000).toLocaleString() : "-";
+  document.getElementById("nextTime").innerText = next ? new Date(Number(next)*1000).toLocaleString() : "立即";
+}
+
+async function loadPause(){
+  const p = await contract.paused();
+  document.getElementById("pauseStatus").innerText = p ? "✅ 已暂停" : "🟢 运行中";
+}
+
+// 查询领取
+document.getElementById("checkBtn").onclick=async()=>{
+  const a = document.getElementById("checkAddr").value.trim();
+  if(!ethers.isAddress(a)) return alert("地址错误");
+  const claimed = await contract.hasClaimed(getToken(), a);
+  document.getElementById("checkResult").innerText = claimed ? "✅ 已领取" : "🟢 未领取";
+};
+
+// 等额空投
+document.getElementById("eqAirdropBtn").onclick=async()=>{
+  try{
+    const token = getToken();
+    const list = document.getElementById("eqRecipients").value.trim().split("\n").filter(i=>ethers.isAddress(i.trim()));
+    const amtStr = document.getElementById("eqAmount").value.trim();
+    if(!list.length || !amtStr) return alert("输入不完整");
+
+    const t = new ethers.Contract(token, CONFIG.ERC20_ABI, provider);
+    const dec = await t.decimals();
+    const amount = ethers.parseUnits(amtStr, dec);
+
+    const tx = await contract.airdrop(token, list, amount);
+    alert("交易已发送："+tx.hash);
+    await tx.wait();
+    alert("空投成功！");
+    addLog(`等额空投 ${list.length} 人`);
+    loadAll();
+  }catch(e){alert("失败："+e.message)}
+};
+
+// 不等额空投
+document.getElementById("diffAirdropBtn").onclick=async()=>{
+  try{
+    const token = getToken();
+    const lines = document.getElementById("diffList").value.trim().split("\n").filter(i=>i);
+    const adds=[], amts=[];
+    const t = new ethers.Contract(token, CONFIG.ERC20_ABI, provider);
+    const dec = await t.decimals();
+
+    for(const l of lines){
+      const [a,n] = l.split(",");
+      if(ethers.isAddress(a) && n && !isNaN(n)){
+        adds.push(a);
+        amts.push(ethers.parseUnits(n.trim(), dec));
+      }
     }
-    document.getElementById("connectWallet").onclick = connectWallet;
+    if(!adds.length) return alert("格式错误");
+    const tx = await contract.airdropDifferent(token, adds, amts);
+    alert("发送中："+tx.hash);
+    await tx.wait();
+    alert("成功！");
+    addLog(`不等额空投 ${adds.length} 人`);
+    loadAll();
+  }catch(e){alert("失败："+e.message)}
 };
 
-async function connectWallet() {
-    try {
-        if (typeof ethers === "undefined") {
-            alert("ethers.js 未加载，请刷新页面重试");
-            return;
-        }
-
-        if (!window.ethereum) {
-            alert("请在 TP 钱包 / MetaMask 内置浏览器中打开本页面！");
-            return;
-        }
-
-        provider = new ethers.providers.Web3Provider(window.ethereum);
-        await window.ethereum.request({ method: 'eth_requestAccounts' });
-
-        signer = provider.getSigner();
-        userAddress = await signer.getAddress();
-        contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
-
-        await checkUserRole();
-        await loadAll();
-        startEventListener();
-
-        document.getElementById("walletInfo").style.display = "block";
-        document.getElementById("walletAddress").innerText = userAddress;
-        document.getElementById("connectWallet").innerText = "已连接";
-    } catch (e) {
-        console.error("连接钱包失败", e);
-        alert("连接失败：" + e.message);
-    }
-}
-
-async function checkUserRole() {
-    try {
-        const owner = await contract.owner();
-        isOwner = owner.toLowerCase() === userAddress.toLowerCase();
-        isAuthorized = await contract.authorizedUsers(userAddress);
-    } catch (e) {
-        console.error("检查用户角色失败", e);
-        isOwner = false;
-        isAuthorized = false;
-    }
-    let role = "普通用户";
-    if (isOwner) role = "🔴 管理员";
-    else if (isAuthorized) role = "🟢 授权用户";
-    document.getElementById("userRole").innerText = role;
-    document.getElementById("adminPanel").style.display = isOwner ? "block" : "none";
-    document.getElementById("forceAirdropSection").style.display = isOwner ? "block" : "none";
-}
-
-async function loadAll() {
-    await loadContractInfo();
-    await loadSuccessRecords();
-    await loadFailedRecords();
-}
-
-async function loadContractInfo() {
-    try {
-        const token = await contract.airdropToken();
-        const trigger = ethers.utils.formatEther(await contract.triggerAmount());
-        const reward = await contract.rewardPerPerson();
-        const batch = await contract.batchSize();
-        const gas = ethers.utils.formatUnits(await contract.maxGasPrice(), "gwei");
-        const paused = await contract.isPausedByGas();
-        const queue = await contract.getQueueLength();
-        tokenDecimals = await contract.getTokenDecimals();
-
-        document.getElementById("airdropToken").innerText = token;
-        document.getElementById("triggerAmount").innerText = trigger;
-        document.getElementById("rewardPerPerson").innerText = ethers.utils.formatUnits(reward, tokenDecimals);
-        document.getElementById("batchSize").innerText = batch.toString();
-        document.getElementById("maxGasPrice").innerText = gas;
-        document.getElementById("queueLength").innerText = queue.toString();
-        document.getElementById("tokenDecimals").innerText = tokenDecimals;
-
-        const st = document.getElementById("gasPausedStatus");
-        if (paused) {
-            st.className = "status status-paused";
-            st.innerText = "已暂停（Gas过高）";
-        } else {
-            st.className = "status status-normal";
-            st.innerText = "运行中";
-        }
-    } catch (e) {
-        console.error("加载合约信息失败", e);
-    }
-}
-
-async function loadSuccessRecords() {
-    const el = document.getElementById("successRecords");
-    el.innerHTML = '<div class="loading">加载成功记录...</div>';
-    try {
-        const currentBlock = await provider.getBlockNumber();
-        const events = await contract.queryFilter("AirdropDone", currentBlock - BLOCK_RANGE, currentBlock);
-        events.reverse();
-        successList = [];
-        let html = "";
-        for (const ev of events.slice(0, 200)) {
-            const block = await ev.getBlock();
-            const time = new Date(block.timestamp * 1000).toLocaleString();
-            const count = ev.args.count.toString();
-            const bnb = ethers.utils.formatEther(ev.args.bnbReceived);
-            const tx = ev.transactionHash;
-            successList.push({ time, count, bnb, tx });
-            html += `
-            <div class="record-item record-success">
-                <div class="record-time">${time}</div>
-                <div>发放：${count} 人</div>
-                <div>BNB：${bnb}</div>
-                <div class="record-tx">${tx}</div>
-            </div>`;
-        }
-        el.innerHTML = html || '<div class="loading">暂无记录</div>';
-    } catch (e) { el.innerHTML = '<div class="loading">加载失败</div>'; }
-}
-
-async function loadFailedRecords() {
-    const el = document.getElementById("failedRecords");
-    el.innerHTML = '<div class="loading">加载失败记录...</div>';
-    try {
-        const currentBlock = await provider.getBlockNumber();
-        const events = await contract.queryFilter("TransferFailed", currentBlock - BLOCK_RANGE, currentBlock);
-        events.reverse();
-        failedList = [];
-        let html = "";
-        for (const ev of events.slice(0, 200)) {
-            const block = await ev.getBlock();
-            const time = new Date(block.timestamp * 1000).toLocaleString();
-            const to = ev.args.recipient;
-            const reason = ev.args.reason;
-            const tx = ev.transactionHash;
-            failedList.push({ time, address: to, reason, tx });
-            html += `
-            <div class="record-item record-fail">
-                <div class="record-time">${time}</div>
-                <div>地址：${to}</div>
-                <div>原因：${reason}</div>
-                <div class="record-tx">${tx}</div>
-            </div>`;
-        }
-        el.innerHTML = html || '<div class="loading">暂无失败记录</div>';
-    } catch (e) { el.innerHTML = '<div class="loading">加载失败</div>'; }
-}
-
-function startEventListener() {
-    contract.on("AirdropDone", () => {
-        loadAll();
-    });
-    contract.on("TransferFailed", () => {
-        loadAll();
-    });
-}
-
-document.getElementById("triggerAirdrop").onclick = async () => {
-    if (!isAuthorized && !isOwner) { alert("无权限"); return; }
-    try {
-        const val = await contract.triggerAmount();
-        const tx = await signer.sendTransaction({ to: CONTRACT_ADDRESS, value: val });
-        alert("交易已发送：" + tx.hash);
-        await tx.wait();
-        alert("空投完成！");
-    } catch (e) { alert("失败：" + e.message); }
+// 白名单
+document.getElementById("exportWhitelist").onclick=async()=>{
+  const len = await contract.getWhitelistLength();
+  let list = [];
+  for(let i=0;i<len;i++){
+    list.push(await contract.whitelist(i));
+  }
+  const blob = new Blob([list.join("\n")],{type:"text/plain"});
+  const a = document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="whitelist.txt";
+  a.click();
 };
 
-document.getElementById("forceAirdrop").onclick = async () => {
-    if (!isOwner) { alert("仅管理员可用"); return; }
-    if (!confirm("确定强制执行一批空投？")) return;
-    try {
-        const tx = await contract._executeAirdrop(0);
-        alert("强制空投已执行：" + tx.hash);
-        await tx.wait();
-        alert("执行完成！");
-    } catch (e) {
-        alert("失败：" + e.message);
-    }
+document.getElementById("importWhitelist").onclick=async()=>{
+  const list = document.getElementById("importWhitelistText").value.trim().split("\n").filter(i=>ethers.isAddress(i.trim()));
+  if(!list.length) return alert("无有效地址");
+  await contract.batchAddWhitelist(list);
+  alert("导入成功");
+  loadAll();
 };
 
-document.getElementById("exportSuccess").onclick = () => {
-    const ws = XLSX.utils.json_to_sheet(successList);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "成功记录");
-    XLSX.writeFile(wb, "airdrop_success.xlsx");
+document.getElementById("clearWhitelist").onclick=async()=>{
+  if(!confirm("确定清空？此操作不可恢复！")) return;
+  const len = await contract.getWhitelistLength();
+  for(let i=0;i<len;i++){
+    const addr = await contract.whitelist(0);
+    await contract.removeWhitelist(addr);
+  }
+  alert("已清空");
+  loadAll();
 };
 
-document.getElementById("exportFailed").onclick = () => {
-    const ws = XLSX.utils.json_to_sheet(failedList);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "失败记录");
-    XLSX.writeFile(wb, "airdrop_failed.xlsx");
+// 管理员功能
+document.getElementById("pauseBtn").onclick=async()=>{await contract.pauseContract(); alert("已暂停"); loadPause()};
+document.getElementById("unpauseBtn").onclick=async()=>{await contract.unpauseContract(); alert("已开启"); loadPause()};
+document.getElementById("resetBtn").onclick=async()=>{
+  const a = document.getElementById("resetAddr").value.trim();
+  if(!ethers.isAddress(a)) return alert("地址错误");
+  await contract.resetClaimed(getToken(), a);
+  alert("已重置");
 };
 
-document.getElementById("addCandidates").onclick = async () => {
-    if (!isOwner) return;
-    const text = document.getElementById("candidateAddresses").value.trim();
-    const arr = text.split("\n").map(i => i.trim()).filter(i => ethers.utils.isAddress(i));
-    if (arr.length === 0) { alert("无有效地址"); return; }
-    try {
-        const tx = await contract.addCandidates(arr);
-        await tx.wait();
-        alert("添加成功：" + arr.length);
-        document.getElementById("candidateAddresses").value = "";
-        loadContractInfo();
-    } catch (e) { alert("失败：" + e.message); }
-};
-
-document.getElementById("setReward").onclick = async () => {
-    if (!isOwner) return;
-    const v = document.getElementById("rewardAmount").value;
-    if (!v || v <= 0) { alert("输入有效数量"); return; }
-    try {
-        const amt = ethers.utils.parseUnits(v, tokenDecimals);
-        const tx = await contract.setRewardAmount(amt);
-        await tx.wait();
-        alert("设置成功");
-        loadContractInfo();
-    } catch (e) { alert("失败：" + e.message); }
-};
-
-async function setAuth(status) {
-    if (!isOwner) return;
-    const u = document.getElementById("authUser").value.trim();
-    if (!ethers.utils.isAddress(u)) { alert("地址无效"); return; }
-    try {
-        const tx = await contract.authorizeUser(u, status);
-        await tx.wait();
-        alert(status ? "授权成功" : "取消成功");
-    } catch (e) { alert("失败：" + e.message); }
-}
-
-document.getElementById("authBtn").onclick = () => setAuth(true);
-document.getElementById("unAuthBtn").onclick = () => setAuth(false);
-
-document.getElementById("withdrawBNB").onclick = async () => {
-    if (!isOwner) return;
-    try {
-        const tx = await contract.withdrawBNB();
-        await tx.wait();
-        alert("BNB提取成功");
-    } catch (e) { alert("失败：" + e.message); }
-};
-
-document.getElementById("withdrawTokens").onclick = async () => {
-    if (!isOwner) return;
-    try {
-        const tx = await contract.withdrawTokens();
-        await tx.wait();
-        alert("代币提取成功");
-    } catch (e) { alert("失败：" + e.message); }
-};
-
-document.getElementById("refreshInfo").onclick = loadAll;
+document.getElementById("tokenSelect").onchange = getToken;
 </script>
 </body>
 </html>
